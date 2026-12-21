@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+- Web dashboard at `/db-monitor`: issues grouped by cause with fix and copy button, `EXPLAIN` plans, findings over time, heaviest routes. Guarded by the `viewDbMonitor` gate (local only by default); configurable under `dashboard`.
+
+### Fixed
+- Fix suggestions no longer fail on findings with incomplete context, and no longer suggest the same `db:fix` twice.
+
 ## [2.1.0]
 
 ### Added

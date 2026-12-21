@@ -28,6 +28,7 @@
 - 🐢 **Slow queries** — with `EXPLAIN` showing full table scans and missing indexes
 - 🗂️ **Missing indexes** — checked against your real schema, and `db:fix` writes the migration
 - ♻️ **Duplicate queries** and **query-heavy requests**
+- 📊 **Web dashboard** at `/db-monitor` — issues grouped with their fix, `EXPLAIN` plans, and your heaviest routes
 - 🧪 **Test assertions** like `assertNoNPlusOneQueries()` to stop regressions in CI
 - 📬 **Mail / Slack alerts** for critical issues, throttled
 
@@ -43,7 +44,7 @@ php artisan vendor:publish --tag=db-monitor-migrations && php artisan migrate
 echo "DB_MONITOR_AUTO_MIDDLEWARE=true" >> .env
 ```
 
-Browse your app for a minute, then:
+Browse your app for a minute, then open **`/db-monitor`** in your browser — or run:
 
 ```bash
 php artisan db:report
@@ -119,6 +120,25 @@ Or add it yourself in `bootstrap/app.php`, or per route with the `db.monitor` al
         \BenjdiaSaad\DbMonitor\Http\Middleware\MonitorQueries::class,
     ]);
 })
+```
+
+---
+
+## 📊 Dashboard
+
+Open `/db-monitor` to see issues grouped by cause (worst first, with the fix and a copy button), the `EXPLAIN` plan for slow queries, findings over time, and your heaviest routes by queries per request. No build step, no CDN — it's one Blade page.
+
+It's open in the `local` environment only. To allow it elsewhere, define the gate in your `AppServiceProvider`:
+
+```php
+use Illuminate\Support\Facades\Gate;
+
+Gate::define('viewDbMonitor', fn ($user) => $user?->is_admin);
+```
+
+```env
+DB_MONITOR_DASHBOARD=true          # set false to turn the route off
+DB_MONITOR_DASHBOARD_PATH=db-monitor
 ```
 
 ---

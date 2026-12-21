@@ -49,7 +49,9 @@ class SuggestionGenerator
         $lines[] = 'Use select() to avoid SELECT *:';
         $lines[] = "  {$table}::select('id', 'name', ...)->...";
 
-        if ($column && $table) {
+        $indexAlreadySuggested = in_array($table, $context['explain']['full_scans'] ?? [], true);
+
+        if ($column && $table && ! $indexAlreadySuggested) {
             $lines[] = 'Add an index on the WHERE column:';
             $lines[] = "  php artisan db:fix --table={$table} --column={$column}";
         }
@@ -62,11 +64,12 @@ class SuggestionGenerator
 
     private static function forNPlusOne(array $context): string
     {
+        $count = $context['count'] ?? 'many';
         if (! empty($context['exact'])) {
             $model = class_basename($context['model']);
             $relation = $context['relation'];
 
-            return "Eager load the relation to replace {$context['count']} queries with 1:\n".
+            return "Eager load the relation to replace {$count} queries with 1:\n".
                    "    {$model}::with('{$relation}')->get()\n".
                    "    or, on an existing collection: \$items->load('{$relation}')";
         }
@@ -75,7 +78,7 @@ class SuggestionGenerator
         $table = self::extractTable($sql);
         $relation = self::guessRelation($table);
 
-        return "Add eager loading to avoid {$context['count']} queries:\n".
+        return "Add eager loading to avoid {$count} queries:\n".
                "    Model::with('{$relation}')->get()\n".
                "    (Replace 'Model' with your actual model name)";
     }
@@ -92,14 +95,19 @@ class SuggestionGenerator
 
     private static function forDuplicateQuery(array $context): string
     {
-        return "The exact same query ran {$context['count']} times. Reuse the result:\n".
+        $count = $context['count'] ?? 'many';
+
+        return "The exact same query ran {$count} times. Reuse the result:\n".
                "    Load it once and pass it around, or memoize it:\n".
                "    once(fn () => ...) or Cache::remember('key', 60, fn () => ...)";
     }
 
     private static function forTooManyQueries(array $context): string
     {
-        return "This request ran {$context['count']} queries (limit: {$context['max_queries']}).\n".
+        $count = $context['count'] ?? 'many';
+        $max = $context['max_queries'] ?? '?';
+
+        return "This request ran {$count} queries (limit: {$max}).\n".
                "    Eager load relations with ->with(), use withCount() for counts,\n".
                '    and turn on Model::preventLazyLoading() in development.';
     }

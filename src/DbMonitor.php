@@ -13,6 +13,7 @@ use BenjdiaSaad\DbMonitor\Events\FindingRecorded;
 use BenjdiaSaad\DbMonitor\Models\DbFinding;
 use BenjdiaSaad\DbMonitor\Models\QueryLog;
 use BenjdiaSaad\DbMonitor\Notifications\DbIssueDetected;
+use BenjdiaSaad\DbMonitor\Support\FindingSignature;
 use BenjdiaSaad\DbMonitor\Support\IndexInspector;
 use BenjdiaSaad\DbMonitor\Support\QueryExplainer;
 use Illuminate\Notifications\AnonymousNotifiable;
@@ -258,12 +259,6 @@ class DbMonitor
 
     private function signature(DbFinding $record): string
     {
-        $context = $record->context ?? [];
-
-        $exact = isset($context['model'], $context['relation']) ? "{$context['model']}::{$context['relation']}" : null;
-
-        return md5($record->type.'|'.($exact ?? $context['sql_pattern'] ?? $context['sql']
-            ?? (isset($context['table'], $context['column']) ? "{$context['table']}.{$context['column']}" : null)
-            ?? $record->request_path ?? $record->message));
+        return FindingSignature::for($record->type, $record->context ?? [], $record->request_path, $record->message);
     }
 }
