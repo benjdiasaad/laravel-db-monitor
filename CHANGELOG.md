@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [2.2.0]
+
 ### Added
 - Web dashboard at `/db-monitor`: issues grouped by cause with fix and copy button, `EXPLAIN` plans, findings over time, heaviest routes. Guarded by the `viewDbMonitor` gate (local only by default); configurable under `dashboard`.
 
@@ -49,7 +51,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - Initial release: slow query, N+1 and missing index detection, `db:report`, `db:analyze`, `db:fix`, `db:clear`.
 
-[Unreleased]: https://github.com/benjdiasaad/laravel-db-monitor/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/benjdiasaad/laravel-db-monitor/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/benjdiasaad/laravel-db-monitor/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/benjdiasaad/laravel-db-monitor/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/benjdiasaad/laravel-db-monitor/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/benjdiasaad/laravel-db-monitor/releases/tag/v1.0.0
