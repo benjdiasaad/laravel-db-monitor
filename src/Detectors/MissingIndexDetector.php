@@ -2,20 +2,34 @@
 
 namespace BenjdiaSaad\DbMonitor\Detectors;
 
+use Closure;
+
 class MissingIndexDetector implements DetectorInterface
 {
-    public function __construct(private readonly int $minOccurrences) {}
+    /**
+     * $isIndexed checks the real schema: only columns it reports as
+     * definitely not indexed (false) are flagged. Without it, every
+     * frequently filtered column is reported.
+     *
+     * @param  (Closure(string, string, ?string): ?bool)|null  $isIndexed
+     */
+    public function __construct(
+        private readonly int $minOccurrences,
+        private readonly ?Closure $isIndexed = null,
+    ) {}
 
     public function analyze(array $queries): array
     {
         $findings = [];
 
         $candidates = [];
+        $connections = [];
 
         foreach ($queries as $query) {
             foreach ($this->extractWhereColumns($query['sql']) as [$table, $column]) {
                 $key = "{$table}.{$column}";
                 $candidates[$key] = ($candidates[$key] ?? 0) + 1;
+                $connections[$key] ??= $query['connection'] ?? null;
             }
         }
 
@@ -23,10 +37,18 @@ class MissingIndexDetector implements DetectorInterface
             if ($count >= $this->minOccurrences) {
                 [$table, $column] = explode('.', $tableColumn, 2);
 
+                if ($table === 'unknown') {
+                    continue;
+                }
+
+                if ($this->isIndexed && ($this->isIndexed)($table, $column, $connections[$tableColumn]) !== false) {
+                    continue;
+                }
+
                 $findings[] = [
                     'type' => 'missing_index',
                     'severity' => 'warning',
-                    'message' => "Possible missing index on `{$table}`.`{$column}` — used in {$count} queries",
+                    'message' => "Missing index on `{$table}`.`{$column}` — used in {$count} queries",
                     'context' => [
                         'table' => $table,
                         'column' => $column,

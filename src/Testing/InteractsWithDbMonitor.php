@@ -4,6 +4,7 @@ namespace BenjdiaSaad\DbMonitor\Testing;
 
 use BenjdiaSaad\DbMonitor\DbMonitor;
 use BenjdiaSaad\DbMonitor\Detectors\DuplicateQueryDetector;
+use BenjdiaSaad\DbMonitor\Detectors\LazyLoadingDetector;
 use BenjdiaSaad\DbMonitor\Detectors\NPlusOneDetector;
 use BenjdiaSaad\DbMonitor\Detectors\SlowQueryDetector;
 use BenjdiaSaad\DbMonitor\Profile;
@@ -38,7 +39,11 @@ trait InteractsWithDbMonitor
     protected function assertNoNPlusOneQueries(callable $callback, ?int $threshold = null): Profile
     {
         $profile = $this->profileQueries($callback);
-        $findings = (new NPlusOneDetector($threshold ?? (int) config('db-monitor.n_plus_one_threshold', 10)))->analyze($profile->queries);
+        $threshold ??= (int) config('db-monitor.n_plus_one_threshold', 10);
+
+        // Exact Model::relation findings first; fall back to repeated-SQL detection.
+        $findings = (new LazyLoadingDetector($threshold))->analyze($profile->lazyLoads)
+            ?: (new NPlusOneDetector($threshold))->analyze($profile->queries);
 
         Assert::assertEmpty($findings, $this->formatFindings('N+1 queries detected', $findings));
 
@@ -68,10 +73,11 @@ trait InteractsWithDbMonitor
     private function formatFindings(string $title, array $findings): string
     {
         $lines = array_map(function ($f) {
-            $sql = $f['context']['sample_sql'] ?? $f['context']['sql'] ?? '';
+            $sql = $f['context']['sample_sql'] ?? $f['context']['sql'] ?? null;
             $location = $f['context']['location'] ?? null;
+            $fix = isset($f['context']['relation']) ? "\n    fix: eager load with ->with('{$f['context']['relation']}')" : '';
 
-            return "  - {$f['message']}\n    {$sql}".($location ? "\n    at {$location}" : '');
+            return "  - {$f['message']}".($sql ? "\n    {$sql}" : '').($location ? "\n    at {$location}" : '').$fix;
         }, $findings);
 
         return "{$title}:\n".implode("\n", $lines);

@@ -11,17 +11,23 @@
 
 ```
 ▶ N PLUS ONE
-  ● Potential N+1 detected: same query ran 47 times (total: 312ms)
+  ● N+1: Order::customer was lazy-loaded 47 times
     Path: api/orders
     Source: app/Http/Controllers/OrderController.php:42
-    💡 Add eager loading to avoid 47 queries:
-    💡     Model::with('user')->get()
+    💡 Eager load the relation to replace 47 queries with 1:
+    💡     Order::with('customer')->get()
+
+▶ SLOW QUERY
+  ● Slow query detected: 1240ms (threshold: 500ms)
+    Source: app/Http/Controllers/ReportController.php:18
+    💡 EXPLAIN: full table scan on `orders` (~1,200,000 rows) — no index is used.
+    💡   php artisan db:fix --table=orders --column=customer_id
 ```
 
-- 🐢 **Slow queries** over your threshold
-- 🔁 **N+1 queries** with the eager-loading fix
+- 🔁 **N+1 queries** — the exact `Model::relation` and the line that triggered it
+- 🐢 **Slow queries** — with `EXPLAIN` showing full table scans and missing indexes
+- 🗂️ **Missing indexes** — checked against your real schema, and `db:fix` writes the migration
 - ♻️ **Duplicate queries** and **query-heavy requests**
-- 🗂️ **Missing indexes** — and `db:fix` writes the migration for you
 - 🧪 **Test assertions** like `assertNoNPlusOneQueries()` to stop regressions in CI
 - 📬 **Mail / Slack alerts** for critical issues, throttled
 
@@ -53,6 +59,8 @@ They're great for *looking at* queries. DB Monitor *judges* them and tells you w
 |---|:---:|:---:|:---:|
 | Shows queries per request | ✅ | ✅ | ✅ |
 | Flags N+1 / duplicate / slow queries automatically | ➖ | ➖ | ✅ |
+| Names the exact `Model::relation` behind an N+1 | ❌ | ❌ | ✅ |
+| Runs `EXPLAIN` on slow queries | ❌ | ❌ | ✅ |
 | Points to the `file:line` in your code | ✅ | ✅ | ✅ |
 | Suggests the fix (eager load, index) | ❌ | ❌ | ✅ |
 | Generates index migrations | ❌ | ❌ | ✅ |
@@ -75,21 +83,16 @@ Yes, it's built for it:
 
 ---
 
-## 🆕 What's New in v2.0.0
+## 🆕 What's New in v2.1
 
-- Laravel 13 support (requires PHP 8.3+ and Laravel 12 or 13)
-- New detectors: duplicate queries and too many queries per request
-- Source `file:line` for every query
-- Test assertions: `assertNoNPlusOneQueries()`, `assertMaxQueries()`, and more
-- `DbMonitor::profile()` to measure any block of code
-- CI-friendly `db:report --json` and `--fail-on=critical`
-- `db:fix --dry-run`, and `db:fix` now skips indexes that already exist
-- Queue job monitoring, sampling, auto-registered middleware
-- Analysis runs after the response is sent, so users don't wait for it
-- Throttled multi-channel notifications and a `FindingRecorded` event
-- Custom detectors
+Fewer false alarms, more exact answers:
 
-Upgrading from 1.x? See **Upgrading from 1.x** below. Still on Laravel 10/11? Use `^1.0`.
+- **Exact N+1s** — uses Eloquent's lazy-loading hook to report `Order::customer was lazy-loaded 47 times` instead of a guess from repeated SQL. Your app's behaviour doesn't change: relations still load, and if you already use `Model::preventLazyLoading()`, your handler or exception still runs.
+- **`EXPLAIN` on slow queries** — shows full table scans, index use and filesorts (MySQL, MariaDB, PostgreSQL, SQLite). It never runs the query itself.
+- **Missing indexes checked against your schema** — columns that are already indexed (or lead a composite index) are no longer reported.
+- Fix suggestions now work with PostgreSQL/SQLite quoting.
+
+See the [changelog](CHANGELOG.md) for v2.0 and earlier.
 
 ---
 
@@ -134,6 +137,8 @@ DB_MONITOR_JOBS=false               # also monitor queued jobs
 DB_MONITOR_NOTIFY=admin@yourapp.com
 DB_MONITOR_NOTIFY_SEVERITY=critical
 DB_MONITOR_RETENTION=7              # days
+DB_MONITOR_DETECT_LAZY_LOADING=true # exact Model::relation N+1s
+DB_MONITOR_EXPLAIN=true             # EXPLAIN slow SELECTs (max 5 per request)
 ```
 
 Every option is documented in `config/db-monitor.php`, including turning detectors on/off, ignoring queries by regex, excluding paths, and adding custom detectors.

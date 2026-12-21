@@ -23,6 +23,29 @@ class SuggestionGenerator
         $table = self::extractTable($sql);
         $lines = [];
 
+        if ($plan = $context['explain'] ?? null) {
+            foreach (array_unique($plan['full_scans'] ?? []) as $scanned) {
+                $rows = $plan['rows'] ? ' (~'.number_format($plan['rows']).' rows)' : '';
+                $lines[] = "EXPLAIN: full table scan on `{$scanned}`{$rows} — no index is used.";
+
+                if ($column && $scanned === $table) {
+                    $lines[] = "  php artisan db:fix --table={$table} --column={$column}";
+                }
+            }
+
+            if (! empty($plan['filesort'])) {
+                $lines[] = 'EXPLAIN: the database sorts the rows itself — index the ORDER BY column.';
+            }
+
+            if (! empty($plan['temporary'])) {
+                $lines[] = 'EXPLAIN: a temporary table is built — check GROUP BY / DISTINCT.';
+            }
+
+            if (empty($plan['full_scans']) && ! empty($plan['uses_index'])) {
+                $lines[] = 'EXPLAIN: an index is used — the cost is likely the number of rows returned.';
+            }
+        }
+
         $lines[] = 'Use select() to avoid SELECT *:';
         $lines[] = "  {$table}::select('id', 'name', ...)->...";
 
@@ -39,6 +62,15 @@ class SuggestionGenerator
 
     private static function forNPlusOne(array $context): string
     {
+        if (! empty($context['exact'])) {
+            $model = class_basename($context['model']);
+            $relation = $context['relation'];
+
+            return "Eager load the relation to replace {$context['count']} queries with 1:\n".
+                   "    {$model}::with('{$relation}')->get()\n".
+                   "    or, on an existing collection: \$items->load('{$relation}')";
+        }
+
         $sql = strtolower($context['sample_sql'] ?? $context['sql_pattern'] ?? '');
         $table = self::extractTable($sql);
         $relation = self::guessRelation($table);
@@ -74,14 +106,14 @@ class SuggestionGenerator
 
     private static function extractTable(string $sql): string
     {
-        preg_match('/from\s+`?(\w+)`?/i', $sql, $matches);
+        preg_match('/from\s+[`"\[]?(\w+)[`"\]]?/i', $sql, $matches);
 
         return $matches[1] ?? 'your_table';
     }
 
     private static function extractWhereColumn(string $sql): string
     {
-        preg_match('/where\s+`?(\w+)`?\s*=/i', $sql, $matches);
+        preg_match('/where\s+(?:[`"\[]?\w+[`"\]]?\.)?[`"\[]?(\w+)[`"\]]?\s*=/i', $sql, $matches);
 
         return $matches[1] ?? '';
     }
