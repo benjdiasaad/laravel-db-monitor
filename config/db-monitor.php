@@ -90,6 +90,18 @@ return [
     */
     'notification_throttle_minutes' => env('DB_MONITOR_NOTIFY_THROTTLE', 60),
 
+    /*
+    | The web dashboard. Only the "local" environment can open it until you
+    | define the viewDbMonitor gate, e.g. in AppServiceProvider::boot():
+    |
+    |   Gate::define('viewDbMonitor', fn ($user) => $user?->is_admin);
+    */
+    'dashboard' => [
+        'enabled' => env('DB_MONITOR_DASHBOARD', true),
+        'path' => env('DB_MONITOR_DASHBOARD_PATH', 'db-monitor'),
+        'middleware' => ['web'],
+    ],
+
     'exclude_paths' => [
         'telescope/*',
         '_debugbar/*',

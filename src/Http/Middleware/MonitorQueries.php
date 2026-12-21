@@ -39,6 +39,12 @@ class MonitorQueries
 
     private function isExcluded(Request $request): bool
     {
+        $dashboard = trim((string) config('db-monitor.dashboard.path', 'db-monitor'), '/');
+
+        if ($request->is($dashboard, $dashboard.'/*')) {
+            return true;
+        }
+
         foreach (config('db-monitor.exclude_paths', []) as $pattern) {
             if ($request->is($pattern)) {
                 return true;

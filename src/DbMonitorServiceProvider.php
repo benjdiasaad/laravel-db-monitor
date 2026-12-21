@@ -6,6 +6,8 @@ use BenjdiaSaad\DbMonitor\Commands\DbAnalyzeCommand;
 use BenjdiaSaad\DbMonitor\Commands\DbClearCommand;
 use BenjdiaSaad\DbMonitor\Commands\DbFixCommand;
 use BenjdiaSaad\DbMonitor\Commands\DbReportCommand;
+use BenjdiaSaad\DbMonitor\Http\Controllers\DashboardController;
+use BenjdiaSaad\DbMonitor\Http\Middleware\Authorize;
 use BenjdiaSaad\DbMonitor\Http\Middleware\MonitorQueries;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Database\Events\QueryExecuted;
@@ -13,6 +15,8 @@ use Illuminate\Queue\Events\JobExceptionOccurred;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
 class DbMonitorServiceProvider extends ServiceProvider
@@ -44,6 +48,8 @@ class DbMonitorServiceProvider extends ServiceProvider
 
         $this->app['router']->aliasMiddleware('db.monitor', MonitorQueries::class);
 
+        $this->registerDashboard();
+
         // Always listen: the recorder itself decides whether to keep a query,
         // which lets DbMonitor::profile() work even when monitoring is off.
         $recorder = $this->app->make(QueryRecorder::class);
@@ -61,6 +67,26 @@ class DbMonitorServiceProvider extends ServiceProvider
         if (config('db-monitor.monitor_jobs', false)) {
             $this->registerJobMonitoring($recorder);
         }
+    }
+
+    private function registerDashboard(): void
+    {
+        $this->loadViewsFrom(__DIR__.'/../resources/views', 'db-monitor');
+
+        if (! config('db-monitor.dashboard.enabled', true)) {
+            return;
+        }
+
+        // Local only by default. Override in your AppServiceProvider:
+        // Gate::define('viewDbMonitor', fn ($user) => $user?->isAdmin());
+        if (! Gate::has('viewDbMonitor')) {
+            Gate::define('viewDbMonitor', fn ($user = null) => $this->app->environment('local'));
+        }
+
+        Route::middleware([...(array) config('db-monitor.dashboard.middleware', ['web']), Authorize::class])
+            ->prefix(trim((string) config('db-monitor.dashboard.path', 'db-monitor'), '/'))
+            ->name('db-monitor.')
+            ->group(fn () => Route::get('/', DashboardController::class)->name('dashboard'));
     }
 
     private function registerJobMonitoring(QueryRecorder $recorder): void
