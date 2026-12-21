@@ -116,7 +116,10 @@ class DbMonitor
         return $record;
     }
 
-    public function getRecorder(): QueryRecorder { return $this->recorder; }
+    public function getRecorder(): QueryRecorder
+    {
+        return $this->recorder;
+    }
 
     /**
      * @return DetectorInterface[]
@@ -168,7 +171,7 @@ class DbMonitor
 
         foreach (array_chunk($queries, 500) as $chunk) {
             QueryLog::insert(array_map(fn ($q) => array_merge($q, [
-                'bindings'   => json_encode($q['bindings']),
+                'bindings' => json_encode($q['bindings']),
                 'created_at' => $now,
                 'updated_at' => $now,
             ]), $chunk));
@@ -185,7 +188,7 @@ class DbMonitor
 
         $minutes = (int) config('db-monitor.notification_throttle_minutes', 60);
 
-        if ($minutes > 0 && ! Cache::add('db-monitor:notified:' . $this->signature($record), true, $minutes * 60)) {
+        if ($minutes > 0 && ! Cache::add('db-monitor:notified:'.$this->signature($record), true, $minutes * 60)) {
             return;
         }
 
@@ -211,7 +214,7 @@ class DbMonitor
     {
         $context = $record->context ?? [];
 
-        return md5($record->type . '|' . ($context['sql_pattern'] ?? $context['sql']
+        return md5($record->type.'|'.($context['sql_pattern'] ?? $context['sql']
             ?? (isset($context['table'], $context['column']) ? "{$context['table']}.{$context['column']}" : null)
             ?? $record->request_path ?? $record->message));
     }

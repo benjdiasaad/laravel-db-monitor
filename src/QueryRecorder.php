@@ -7,11 +7,16 @@ use Illuminate\Support\Str;
 
 class QueryRecorder
 {
-    private array   $queries       = [];
-    private array   $profiles      = [];
-    private bool    $active        = false;
-    private ?string $requestId     = null;
-    private ?string $requestPath   = null;
+    private array $queries = [];
+
+    private array $profiles = [];
+
+    private bool $active = false;
+
+    private ?string $requestId = null;
+
+    private ?string $requestPath = null;
+
     private ?string $requestMethod = null;
 
     public function startRequest(): void
@@ -89,9 +94,20 @@ class QueryRecorder
         return ($this->active && config('db-monitor.enabled', true)) || $this->profiles !== [];
     }
 
-    public function getQueries(): array { return $this->queries; }
-    public function getRequestPath(): ?string { return $this->requestPath; }
-    public function flush(): void  { $this->queries = []; }
+    public function getQueries(): array
+    {
+        return $this->queries;
+    }
+
+    public function getRequestPath(): ?string
+    {
+        return $this->requestPath;
+    }
+
+    public function flush(): void
+    {
+        $this->queries = [];
+    }
 
     private function shouldSample(): bool
     {
@@ -121,19 +137,19 @@ class QueryRecorder
      */
     private function resolveLocation(): ?string
     {
-        $basePath = rtrim(base_path(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
-        $packagePath = __DIR__ . DIRECTORY_SEPARATOR;
+        $basePath = rtrim(base_path(), DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR;
+        $packagePath = __DIR__.DIRECTORY_SEPARATOR;
 
         foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 60) as $frame) {
             $file = $frame['file'] ?? null;
 
             if (! $file
-                || str_contains($file, DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR)
+                || str_contains($file, DIRECTORY_SEPARATOR.'vendor'.DIRECTORY_SEPARATOR)
                 || str_starts_with($file, $packagePath)) {
                 continue;
             }
 
-            return Str::after($file, $basePath) . ':' . ($frame['line'] ?? 0);
+            return Str::after($file, $basePath).':'.($frame['line'] ?? 0);
         }
 
         return null;

@@ -2,11 +2,11 @@
 
 namespace BenjdiaSaad\DbMonitor\Http\Middleware;
 
+use BenjdiaSaad\DbMonitor\DbMonitor;
+use BenjdiaSaad\DbMonitor\QueryRecorder;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
-use BenjdiaSaad\DbMonitor\DbMonitor;
-use BenjdiaSaad\DbMonitor\QueryRecorder;
 
 class MonitorQueries
 {
@@ -40,8 +40,11 @@ class MonitorQueries
     private function isExcluded(Request $request): bool
     {
         foreach (config('db-monitor.exclude_paths', []) as $pattern) {
-            if ($request->is($pattern)) return true;
+            if ($request->is($pattern)) {
+                return true;
+            }
         }
+
         return false;
     }
 }

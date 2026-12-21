@@ -14,7 +14,7 @@ class MissingIndexDetector implements DetectorInterface
 
         foreach ($queries as $query) {
             foreach ($this->extractWhereColumns($query['sql']) as [$table, $column]) {
-                $key              = "{$table}.{$column}";
+                $key = "{$table}.{$column}";
                 $candidates[$key] = ($candidates[$key] ?? 0) + 1;
             }
         }

@@ -2,13 +2,14 @@
 
 namespace BenjdiaSaad\DbMonitor\Commands;
 
-use Illuminate\Console\Command;
 use BenjdiaSaad\DbMonitor\Models\DbFinding;
 use BenjdiaSaad\DbMonitor\Models\QueryLog;
+use Illuminate\Console\Command;
 
 class DbClearCommand extends Command
 {
     protected $signature = 'db:clear {--days=7 : Delete logs older than N days} {--all : Delete ALL logs}';
+
     protected $description = 'Clear db-monitor query logs and findings';
 
     public function handle(): int

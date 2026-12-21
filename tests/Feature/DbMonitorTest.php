@@ -8,7 +8,7 @@ it('returns a slow query finding', function () {
     ]);
 
     expect($findings)->not->toBeEmpty();
-    
+
     expect($findings[0]['type'])->toBe('slow_query');
 });
 

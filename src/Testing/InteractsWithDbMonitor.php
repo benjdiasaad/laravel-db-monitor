@@ -29,7 +29,7 @@ trait InteractsWithDbMonitor
         Assert::assertLessThanOrEqual(
             $max,
             $profile->queryCount(),
-            "Expected at most {$max} queries, but {$profile->queryCount()} were executed:\n" . $this->formatQueries($profile->queries)
+            "Expected at most {$max} queries, but {$profile->queryCount()} were executed:\n".$this->formatQueries($profile->queries)
         );
 
         return $profile;
@@ -71,10 +71,10 @@ trait InteractsWithDbMonitor
             $sql = $f['context']['sample_sql'] ?? $f['context']['sql'] ?? '';
             $location = $f['context']['location'] ?? null;
 
-            return "  - {$f['message']}\n    {$sql}" . ($location ? "\n    at {$location}" : '');
+            return "  - {$f['message']}\n    {$sql}".($location ? "\n    at {$location}" : '');
         }, $findings);
 
-        return "{$title}:\n" . implode("\n", $lines);
+        return "{$title}:\n".implode("\n", $lines);
     }
 
     private function formatQueries(array $queries): string

@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use PHPUnit\Framework\ExpectationFailedException;
 
 uses(InteractsWithDbMonitor::class);
 
@@ -101,7 +102,7 @@ it('provides query assertions for tests', function () {
     $this->assertNoDuplicateQueries(fn () => DB::table('widgets')->get());
 
     expect(fn () => $this->assertMaxQueries(2, fn () => $this->get('/widgets')))
-        ->toThrow(PHPUnit\Framework\ExpectationFailedException::class);
+        ->toThrow(ExpectationFailedException::class);
 });
 
 it('fails db:report in CI mode when issues exist', function () {

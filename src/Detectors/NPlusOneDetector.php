@@ -49,6 +49,7 @@ class NPlusOneDetector implements DetectorInterface
         $sql = preg_replace('/\b\d+\b/', '?', $sql);
         $sql = preg_replace("/'[^']*'/", '?', $sql);
         $sql = preg_replace('/"[^"]*"/', '?', $sql);
+
         return trim(preg_replace('/\s+/', ' ', $sql));
     }
 }

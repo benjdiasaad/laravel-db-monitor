@@ -2,6 +2,11 @@
 
 namespace BenjdiaSaad\DbMonitor;
 
+use BenjdiaSaad\DbMonitor\Commands\DbAnalyzeCommand;
+use BenjdiaSaad\DbMonitor\Commands\DbClearCommand;
+use BenjdiaSaad\DbMonitor\Commands\DbFixCommand;
+use BenjdiaSaad\DbMonitor\Commands\DbReportCommand;
+use BenjdiaSaad\DbMonitor\Http\Middleware\MonitorQueries;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Queue\Events\JobExceptionOccurred;
@@ -9,19 +14,14 @@ use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
-use BenjdiaSaad\DbMonitor\Commands\DbAnalyzeCommand;
-use BenjdiaSaad\DbMonitor\Commands\DbClearCommand;
-use BenjdiaSaad\DbMonitor\Commands\DbReportCommand;
-use BenjdiaSaad\DbMonitor\Commands\DbFixCommand;
-use BenjdiaSaad\DbMonitor\Http\Middleware\MonitorQueries;
 
 class DbMonitorServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->mergeConfigFrom(__DIR__ . '/../config/db-monitor.php', 'db-monitor');
+        $this->mergeConfigFrom(__DIR__.'/../config/db-monitor.php', 'db-monitor');
 
-        $this->app->singleton(QueryRecorder::class, fn () => new QueryRecorder());
+        $this->app->singleton(QueryRecorder::class, fn () => new QueryRecorder);
 
         $this->app->singleton(DbMonitor::class, fn ($app) => new DbMonitor(
             $app->make(QueryRecorder::class)
@@ -32,11 +32,11 @@ class DbMonitorServiceProvider extends ServiceProvider
     {
         if ($this->app->runningInConsole()) {
             $this->publishes([
-                __DIR__ . '/../config/db-monitor.php' => config_path('db-monitor.php'),
+                __DIR__.'/../config/db-monitor.php' => config_path('db-monitor.php'),
             ], 'db-monitor-config');
 
             $this->publishesMigrations([
-                __DIR__ . '/../database/migrations' => database_path('migrations'),
+                __DIR__.'/../database/migrations' => database_path('migrations'),
             ], 'db-monitor-migrations');
 
             $this->commands([DbReportCommand::class, DbAnalyzeCommand::class, DbClearCommand::class, DbFixCommand::class]);
@@ -65,7 +65,7 @@ class DbMonitorServiceProvider extends ServiceProvider
 
     private function registerJobMonitoring(QueryRecorder $recorder): void
     {
-        Event::listen(JobProcessing::class, fn (JobProcessing $e) => $recorder->start('job:' . $e->job->resolveName(), 'JOB'));
+        Event::listen(JobProcessing::class, fn (JobProcessing $e) => $recorder->start('job:'.$e->job->resolveName(), 'JOB'));
 
         $finish = function () use ($recorder) {
             $this->app->make(DbMonitor::class)->processRequest();
