@@ -1,0 +1,37 @@
+name: Bug report
+description: Something isn't detected, is detected wrongly, or crashes.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include the query or code that triggers it and what you expected instead.
+    validations:
+      required: true
+  - type: input
+    id: package
+    attributes:
+      label: Package version
+      placeholder: 2.0.0
+    validations:
+      required: true
+  - type: input
+    id: laravel
+    attributes:
+      label: Laravel / PHP version
+      placeholder: Laravel 13.1, PHP 8.4
+    validations:
+      required: true
+  - type: dropdown
+    id: driver
+    attributes:
+      label: Database
+      options: [MySQL, MariaDB, PostgreSQL, SQLite, SQL Server, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output / stack trace
+      render: shell

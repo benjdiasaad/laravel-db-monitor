@@ -11,21 +11,21 @@ return new class extends Migration
         Schema::create('db_monitor_query_logs', function (Blueprint $table) {
 
             $table->increments('id');
-            
+
             $table->text('sql');
-            
+
             $table->json('bindings')->nullable();
-            
+
             $table->unsignedBigInteger('duration_ms');
-            
+
             $table->string('connection', 50)->default('mysql');
-            
+
             $table->string('request_id', 36)->nullable();
-            
+
             $table->string('request_path', 500)->nullable();
-            
+
             $table->string('request_method', 10)->nullable();
-            
+
             $table->timestamps();
 
             $table->index('request_id');

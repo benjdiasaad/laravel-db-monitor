@@ -18,7 +18,7 @@ class DuplicateQueryDetector implements DetectorInterface
         $grouped = [];
 
         foreach ($queries as $query) {
-            $key = $query['sql'] . '|' . json_encode($query['bindings'] ?? []);
+            $key = $query['sql'].'|'.json_encode($query['bindings'] ?? []);
             $grouped[$key][] = $query;
         }
 

@@ -2,11 +2,11 @@
 
 namespace BenjdiaSaad\DbMonitor\Notifications;
 
+use BenjdiaSaad\DbMonitor\Models\DbFinding;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
-use BenjdiaSaad\DbMonitor\Models\DbFinding;
 
 class DbIssueDetected extends Notification implements ShouldQueue
 {

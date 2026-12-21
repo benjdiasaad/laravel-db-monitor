@@ -2,9 +2,9 @@
 
 namespace BenjdiaSaad\DbMonitor\Commands;
 
-use Illuminate\Console\Command;
 use BenjdiaSaad\DbMonitor\Models\DbFinding;
 use BenjdiaSaad\DbMonitor\Suggestions\SuggestionGenerator;
+use Illuminate\Console\Command;
 
 class DbReportCommand extends Command
 {
@@ -19,18 +19,22 @@ class DbReportCommand extends Command
 
     public function handle(): int
     {
-        $hours    = (int) $this->option('hours');
-        $type     = $this->option('type');
+        $hours = (int) $this->option('hours');
+        $type = $this->option('type');
         $severity = $this->option('severity');
 
         $query = DbFinding::where('created_at', '>=', now()->subHours($hours));
 
-        if ($type)     $query->where('type', $type);
-        if ($severity) $query->where('severity', $severity);
+        if ($type) {
+            $query->where('type', $type);
+        }
+        if ($severity) {
+            $query->where('severity', $severity);
+        }
 
         $findings = $query->orderBy('severity', 'desc')
-                          ->orderBy('created_at', 'desc')
-                          ->get();
+            ->orderBy('created_at', 'desc')
+            ->get();
 
         $exitCode = $this->exitCodeFor($findings);
 
@@ -51,6 +55,7 @@ class DbReportCommand extends Command
 
         if ($findings->isEmpty()) {
             $this->info("No issues found in the last {$hours} hours.");
+
             return self::SUCCESS;
         }
 
@@ -112,7 +117,7 @@ class DbReportCommand extends Command
 
             // 💡 Fix suggestion
             $suggestion = SuggestionGenerator::forFinding([
-                'type'    => $finding->type,
+                'type' => $finding->type,
                 'context' => $finding->context ?? [],
             ]);
 
@@ -124,7 +129,7 @@ class DbReportCommand extends Command
         }
 
         if ($findings->count() > 5) {
-            $this->line("       <fg=gray>... and " . ($findings->count() - 5) . " more</>");
+            $this->line('       <fg=gray>... and '.($findings->count() - 5).' more</>');
         }
 
         $this->newLine();

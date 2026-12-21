@@ -2,8 +2,8 @@
 
 namespace BenjdiaSaad\DbMonitor\Tests;
 
-use Orchestra\Testbench\TestCase as Orchestra;
 use BenjdiaSaad\DbMonitor\DbMonitorServiceProvider;
+use Orchestra\Testbench\TestCase as Orchestra;
 
 class TestCase extends Orchestra
 {
@@ -11,7 +11,7 @@ class TestCase extends Orchestra
     {
         parent::setUp();
 
-        $this->loadMigrationsFrom(__DIR__ . '/../database/migrations');
+        $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
     }
 
     protected function getPackageProviders($app): array
@@ -27,9 +27,9 @@ class TestCase extends Orchestra
             'driver' => 'sqlite',
             'database' => ':memory:',
         ]);
-        
+
         $app['config']->set('db-monitor.slow_query_threshold_ms', 500);
-        
+
         $app['config']->set('db-monitor.n_plus_one_threshold', 5);
     }
 }

@@ -2,9 +2,9 @@
 
 namespace BenjdiaSaad\DbMonitor\Commands;
 
+use BenjdiaSaad\DbMonitor\Models\DbFinding;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Schema;
-use BenjdiaSaad\DbMonitor\Models\DbFinding;
 
 class DbFixCommand extends Command
 {
@@ -26,17 +26,19 @@ class DbFixCommand extends Command
             return $this->fixAll();
         }
 
-        $table  = $this->option('table');
+        $table = $this->option('table');
         $column = $this->option('column');
 
         if (! $table || ! $column) {
             $this->error('Please provide --table and --column options, or use --all.');
             $this->line('Example: php artisan db:fix --table=orders --column=user_id');
+
             return self::FAILURE;
         }
 
         if (! $this->isValidIdentifier($table) || ! $this->isValidIdentifier($column)) {
             $this->error('Table and column names may only contain letters, numbers and underscores.');
+
             return self::FAILURE;
         }
 
@@ -46,8 +48,8 @@ class DbFixCommand extends Command
 
         if (! $this->option('dry-run')) {
             $this->newLine();
-            $this->line("Now run:");
-            $this->line("  <fg=yellow>php artisan migrate</>");
+            $this->line('Now run:');
+            $this->line('  <fg=yellow>php artisan migrate</>');
         }
 
         return self::SUCCESS;
@@ -57,22 +59,25 @@ class DbFixCommand extends Command
     {
         if ($reason = $this->skipReason($table, $column)) {
             $this->warn("Skipped {$table}.{$column}: {$reason}");
+
             return false;
         }
 
         $migrationName = "add_index_{$column}_to_{$table}_table";
 
         if ($existing = glob(database_path("migrations/*_{$migrationName}.php"))) {
-            $this->warn('Skipped ' . "{$table}.{$column}: migration already exists (" . basename($existing[0]) . ')');
+            $this->warn('Skipped '."{$table}.{$column}: migration already exists (".basename($existing[0]).')');
+
             return false;
         }
 
         // Increment per migration so each file gets a unique, ordered timestamp
-        $fileName = date('Y_m_d_His', $this->timestamp++) . "_{$migrationName}.php";
+        $fileName = date('Y_m_d_His', $this->timestamp++)."_{$migrationName}.php";
         $filePath = database_path("migrations/{$fileName}");
 
         if ($this->option('dry-run')) {
             $this->line("Would create: database/migrations/{$fileName}");
+
             return true;
         }
 
@@ -147,6 +152,7 @@ class DbFixCommand extends Command
 
         if ($pairs->isEmpty()) {
             $this->info('No missing index findings found.');
+
             return self::SUCCESS;
         }
 
