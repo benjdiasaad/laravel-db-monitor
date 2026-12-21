@@ -4,6 +4,7 @@ namespace BenjdiaSaad\DbMonitor;
 
 use BenjdiaSaad\DbMonitor\Detectors\DetectorInterface;
 use BenjdiaSaad\DbMonitor\Detectors\DuplicateQueryDetector;
+use BenjdiaSaad\DbMonitor\Detectors\LazyLoadingDetector;
 use BenjdiaSaad\DbMonitor\Detectors\MissingIndexDetector;
 use BenjdiaSaad\DbMonitor\Detectors\NPlusOneDetector;
 use BenjdiaSaad\DbMonitor\Detectors\SlowQueryDetector;
@@ -12,6 +13,8 @@ use BenjdiaSaad\DbMonitor\Events\FindingRecorded;
 use BenjdiaSaad\DbMonitor\Models\DbFinding;
 use BenjdiaSaad\DbMonitor\Models\QueryLog;
 use BenjdiaSaad\DbMonitor\Notifications\DbIssueDetected;
+use BenjdiaSaad\DbMonitor\Support\IndexInspector;
+use BenjdiaSaad\DbMonitor\Support\QueryExplainer;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
@@ -23,8 +26,9 @@ class DbMonitor
     public function processRequest(): void
     {
         $queries = $this->recorder->getQueries();
+        $lazyLoads = $this->recorder->getLazyLoads();
 
-        if (empty($queries)) {
+        if (empty($queries) && empty($lazyLoads)) {
             return;
         }
 
@@ -34,7 +38,11 @@ class DbMonitor
                 $this->storeQueries($queries);
             }
 
-            foreach ($this->runDetectors($queries) as $finding) {
+            $findings = $this->recorder->withoutRecording(
+                fn () => $this->runDetectors($queries, lazyLoads: $lazyLoads, inspectSchema: true)
+            );
+
+            foreach ($findings as $finding) {
                 $this->recordFinding($finding, $this->recorder->getRequestPath());
             }
         } catch (Throwable $e) {
@@ -50,17 +58,36 @@ class DbMonitor
      */
     public function profile(callable $callback): Profile
     {
-        $queries = $this->recorder->profile($callback);
+        ['queries' => $queries, 'lazy_loads' => $lazyLoads] = $this->recorder->capture($callback);
 
-        return new Profile($queries, $this->runDetectors($queries));
+        return new Profile($queries, $this->runDetectors($queries, lazyLoads: $lazyLoads), $lazyLoads);
     }
 
-    public function runDetectors(array $queries, bool $includeAggregate = true): array
+    /**
+     * @param  array  $lazyLoads  Lazy-loading violations seen in the same scope; they
+     *                            become exact N+1 findings and replace the SQL-based
+     *                            guess for the same line of code.
+     * @param  bool  $inspectSchema  Check real indexes and EXPLAIN slow queries.
+     */
+    public function runDetectors(array $queries, bool $includeAggregate = true, array $lazyLoads = [], bool $inspectSchema = false): array
     {
         $findings = [];
 
-        foreach ($this->detectors($includeAggregate) as $detector) {
+        foreach ($this->detectors($includeAggregate, $inspectSchema) as $detector) {
             array_push($findings, ...$detector->analyze($queries));
+        }
+
+        if ($lazyLoads !== [] && $this->isEnabled('n_plus_one')) {
+            $exact = (new LazyLoadingDetector((int) config('db-monitor.n_plus_one_threshold', 10)))->analyze($lazyLoads);
+            $exactLocations = array_filter(array_map(fn ($f) => $f['context']['location'], $exact));
+
+            $findings = array_values(array_filter($findings, fn ($f) => ! (
+                $f['type'] === 'n_plus_one'
+                && empty($f['context']['exact'])
+                && in_array($f['context']['location'] ?? null, $exactLocations, true)
+            )));
+
+            array_push($findings, ...$exact);
         }
 
         return $findings;
@@ -93,7 +120,7 @@ class DbMonitor
 
         // …while missing-index detection looks at the whole window.
         if ($this->isEnabled('missing_index')) {
-            array_push($findings, ...$this->missingIndexDetector()->analyze($logs->all()));
+            array_push($findings, ...$this->missingIndexDetector(inspectSchema: true)->analyze($logs->all()));
         }
 
         return $findings;
@@ -124,12 +151,22 @@ class DbMonitor
     /**
      * @return DetectorInterface[]
      */
-    private function detectors(bool $includeAggregate): array
+    private function detectors(bool $includeAggregate, bool $inspectSchema = false): array
     {
         $detectors = [];
 
         if ($this->isEnabled('slow_query')) {
-            $detectors[] = new SlowQueryDetector((int) config('db-monitor.slow_query_threshold_ms', 500));
+            $explain = $inspectSchema && config('db-monitor.explain_slow_queries', true)
+                ? fn (array $q) => $this->recorder->withoutRecording(
+                    fn () => (new QueryExplainer)->explain($q['sql'], $q['bindings'] ?? [], $q['connection'] ?? null)
+                )
+                : null;
+
+            $detectors[] = new SlowQueryDetector(
+                (int) config('db-monitor.slow_query_threshold_ms', 500),
+                $explain,
+                (int) config('db-monitor.explain_max_per_request', 5),
+            );
         }
 
         if ($this->isEnabled('n_plus_one')) {
@@ -145,7 +182,7 @@ class DbMonitor
         }
 
         if ($includeAggregate && $this->isEnabled('missing_index')) {
-            $detectors[] = $this->missingIndexDetector();
+            $detectors[] = $this->missingIndexDetector($inspectSchema);
         }
 
         foreach (config('db-monitor.custom_detectors', []) as $class) {
@@ -155,9 +192,18 @@ class DbMonitor
         return $detectors;
     }
 
-    private function missingIndexDetector(): MissingIndexDetector
+    private function missingIndexDetector(bool $inspectSchema = false): MissingIndexDetector
     {
-        return new MissingIndexDetector((int) config('db-monitor.missing_index_min_occurrences', 50));
+        $inspector = new IndexInspector;
+
+        return new MissingIndexDetector(
+            (int) config('db-monitor.missing_index_min_occurrences', 50),
+            $inspectSchema
+                ? fn (string $table, string $column, ?string $connection) => $this->recorder->withoutRecording(
+                    fn () => $inspector->isIndexed($table, $column, $connection)
+                )
+                : null,
+        );
     }
 
     private function isEnabled(string $detector): bool
@@ -214,7 +260,9 @@ class DbMonitor
     {
         $context = $record->context ?? [];
 
-        return md5($record->type.'|'.($context['sql_pattern'] ?? $context['sql']
+        $exact = isset($context['model'], $context['relation']) ? "{$context['model']}::{$context['relation']}" : null;
+
+        return md5($record->type.'|'.($exact ?? $context['sql_pattern'] ?? $context['sql']
             ?? (isset($context['table'], $context['column']) ? "{$context['table']}.{$context['column']}" : null)
             ?? $record->request_path ?? $record->message));
     }

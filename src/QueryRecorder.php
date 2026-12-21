@@ -11,6 +11,12 @@ class QueryRecorder
 
     private array $profiles = [];
 
+    private array $lazyLoads = [];
+
+    private array $lazyLoadProfiles = [];
+
+    private bool $paused = false;
+
     private bool $active = false;
 
     private ?string $requestId = null;
@@ -37,18 +43,23 @@ class QueryRecorder
 
         $this->queries = [];
 
+        $this->lazyLoads = [];
+
         $this->active = $this->shouldSample();
+
+        LazyLoadingWatcher::install($this);
     }
 
     public function stop(): void
     {
         $this->active = false;
         $this->queries = [];
+        $this->lazyLoads = [];
     }
 
     public function record(QueryExecuted $event): void
     {
-        if (! $this->isRecording() || $this->isIgnored($event->sql)) {
+        if ($this->paused || ! $this->isRecording() || $this->isIgnored($event->sql)) {
             return;
         }
 
@@ -73,20 +84,75 @@ class QueryRecorder
     }
 
     /**
+     * Record an Eloquent relation that was lazy-loaded on a model that came
+     * from a multi-row query: a guaranteed N+1.
+     */
+    public function recordLazyLoad(string $model, string $relation): void
+    {
+        if ($this->paused || ! $this->isRecording()) {
+            return;
+        }
+
+        $lazyLoad = [
+            'model' => $model,
+            'relation' => $relation,
+            'location' => config('db-monitor.capture_location', true) ? $this->resolveLocation() : null,
+        ];
+
+        if ($this->active && config('db-monitor.enabled', true)) {
+            $this->lazyLoads[] = $lazyLoad;
+        }
+
+        foreach (array_keys($this->lazyLoadProfiles) as $key) {
+            $this->lazyLoadProfiles[$key][] = $lazyLoad;
+        }
+    }
+
+    /**
      * Run the callback and return every query it executed, whether or not
      * monitoring is enabled. Profiles can be nested.
      */
     public function profile(callable $callback): array
     {
+        return $this->capture($callback)['queries'];
+    }
+
+    /**
+     * Like profile(), but also returns the lazy loads the callback triggered.
+     *
+     * @return array{queries: array, lazy_loads: array}
+     */
+    public function capture(callable $callback): array
+    {
+        LazyLoadingWatcher::install($this);
+
         $this->profiles[] = [];
+        $this->lazyLoadProfiles[] = [];
 
         try {
             $callback();
         } finally {
             $queries = array_pop($this->profiles);
+            $lazyLoads = array_pop($this->lazyLoadProfiles);
         }
 
-        return $queries;
+        return ['queries' => $queries, 'lazy_loads' => $lazyLoads];
+    }
+
+    /**
+     * Run the callback without recording anything, e.g. the EXPLAIN and
+     * schema queries the monitor runs itself.
+     */
+    public function withoutRecording(callable $callback): mixed
+    {
+        $paused = $this->paused;
+        $this->paused = true;
+
+        try {
+            return $callback();
+        } finally {
+            $this->paused = $paused;
+        }
     }
 
     public function isRecording(): bool
@@ -104,9 +170,15 @@ class QueryRecorder
         return $this->requestPath;
     }
 
+    public function getLazyLoads(): array
+    {
+        return $this->lazyLoads;
+    }
+
     public function flush(): void
     {
         $this->queries = [];
+        $this->lazyLoads = [];
     }
 
     private function shouldSample(): bool

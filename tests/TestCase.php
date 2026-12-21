@@ -3,6 +3,7 @@
 namespace BenjdiaSaad\DbMonitor\Tests;
 
 use BenjdiaSaad\DbMonitor\DbMonitorServiceProvider;
+use BenjdiaSaad\DbMonitor\LazyLoadingWatcher;
 use Orchestra\Testbench\TestCase as Orchestra;
 
 class TestCase extends Orchestra
@@ -12,6 +13,13 @@ class TestCase extends Orchestra
         parent::setUp();
 
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
+    }
+
+    protected function tearDown(): void
+    {
+        LazyLoadingWatcher::reset();
+
+        parent::tearDown();
     }
 
     protected function getPackageProviders($app): array

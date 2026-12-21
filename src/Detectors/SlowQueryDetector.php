@@ -2,13 +2,26 @@
 
 namespace BenjdiaSaad\DbMonitor\Detectors;
 
+use Closure;
+
 class SlowQueryDetector implements DetectorInterface
 {
-    public function __construct(private readonly int $thresholdMs) {}
+    /**
+     * $explain returns a summarised query plan (see Support\QueryExplainer)
+     * that is attached to the finding, for at most $maxExplains queries.
+     *
+     * @param  (Closure(array): ?array)|null  $explain
+     */
+    public function __construct(
+        private readonly int $thresholdMs,
+        private readonly ?Closure $explain = null,
+        private readonly int $maxExplains = 5,
+    ) {}
 
     public function analyze(array $queries): array
     {
         $findings = [];
+        $explained = 0;
 
         foreach ($queries as $query) {
 
@@ -28,6 +41,14 @@ class SlowQueryDetector implements DetectorInterface
                         'location' => $query['location'] ?? null,
                     ],
                 ];
+
+                if ($this->explain && $explained < $this->maxExplains) {
+                    $explained++;
+
+                    if ($plan = ($this->explain)($query)) {
+                        $findings[array_key_last($findings)]['context']['explain'] = $plan;
+                    }
+                }
             }
         }
 

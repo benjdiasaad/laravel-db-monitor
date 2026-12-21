@@ -11,6 +11,7 @@ class Profile
     public function __construct(
         public readonly array $queries,
         public readonly array $findings,
+        public readonly array $lazyLoads = [],
     ) {}
 
     public function queryCount(): int

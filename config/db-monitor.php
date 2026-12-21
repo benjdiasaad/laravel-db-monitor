@@ -36,6 +36,22 @@ return [
     */
     'custom_detectors' => [],
 
+    /*
+    | Detect N+1s exactly through Eloquent's lazy-loading hook: findings name
+    | the model and relation (e.g. Order::user). Your app's behaviour is
+    | unchanged — relations still load, and if you already use
+    | Model::preventLazyLoading() your handler or exception still runs.
+    */
+    'detect_lazy_loading' => env('DB_MONITOR_DETECT_LAZY_LOADING', true),
+
+    /*
+    | Run EXPLAIN on slow SELECT queries and attach the plan to the finding
+    | (full table scans, index use, filesort). EXPLAIN does not run the query.
+    */
+    'explain_slow_queries' => env('DB_MONITOR_EXPLAIN', true),
+
+    'explain_max_per_request' => env('DB_MONITOR_EXPLAIN_MAX', 5),
+
     'store_queries' => env('DB_MONITOR_STORE_QUERIES', true),
 
     /*

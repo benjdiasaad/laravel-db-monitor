@@ -5,13 +5,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [2.1.0]
+
 ### Added
-- `LICENSE.md`, contributing guide, security policy, issue and PR templates.
-- Code style check (Laravel Pint) in CI.
+- Exact N+1 detection through Eloquent's lazy-loading hook: findings name the model and relation (`Order::customer`) and suggest the `with()` call. Existing `preventLazyLoading()` handlers and exceptions keep working. Toggle with `detect_lazy_loading`.
+- `EXPLAIN` for slow SELECT queries on MySQL, MariaDB, PostgreSQL and SQLite; the plan is stored on the finding and drives the fix suggestion. Toggle with `explain_slow_queries`, cap with `explain_max_per_request`.
+- `Profile::$lazyLoads`, and `assertNoNPlusOneQueries()` failures now name the relation to eager load.
+- `LICENSE.md`, contributing guide, security policy, issue and PR templates, Pint check in CI.
+
+### Fixed
+- Missing-index detection no longer reports columns that are already indexed; it reads the real schema and ignores tables it can't find.
+- Fix suggestions now understand double-quoted identifiers (PostgreSQL, SQLite).
+- The monitor's own `EXPLAIN` and schema queries are never recorded.
 
 ### Changed
-- Codebase formatted with Laravel Pint.
-- Installed package no longer ships tests and repo tooling (`.gitattributes`).
+- Codebase formatted with Laravel Pint; installed package no longer ships tests and repo tooling.
 
 ## [2.0.0]
 
@@ -35,6 +43,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - Initial release: slow query, N+1 and missing index detection, `db:report`, `db:analyze`, `db:fix`, `db:clear`.
 
-[Unreleased]: https://github.com/benjdiasaad/laravel-db-monitor/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/benjdiasaad/laravel-db-monitor/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/benjdiasaad/laravel-db-monitor/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/benjdiasaad/laravel-db-monitor/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/benjdiasaad/laravel-db-monitor/releases/tag/v1.0.0
