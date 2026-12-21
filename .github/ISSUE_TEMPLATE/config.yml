@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions & ideas
+    url: https://github.com/benjdiasaad/laravel-db-monitor/discussions
+    about: Ask how to use the package or share an idea.
